@@ -4,66 +4,81 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#f7dff1">
-<title>لعبة البطاقات التعليمية</title>
+<title>لعبة البطاقات التعليمية بالسحب</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7dff1;font-family:Tahoma,Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7dff1;font-family:Tahoma,Arial,sans-serif;touch-action:none}
 body{display:flex;align-items:center;justify-content:center}
-#game{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);overflow:hidden;user-select:none;-webkit-user-select:none}
+#game{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
 #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
 #hint{position:absolute;z-index:50;left:50%;top:52%;transform:translateX(-50%);background:#fff;color:#7b245e;border-radius:20px;padding:7px 12px;font-weight:bold;font-size:clamp(12px,2.8vw,18px);white-space:nowrap;pointer-events:none}
 #toast{position:absolute;z-index:60;left:50%;top:44%;transform:translate(-50%,-50%);background:#fff;border:3px solid #e60078;border-radius:18px;padding:10px 16px;color:#970052;font-weight:bold;font-size:clamp(14px,3.4vw,23px);display:none;white-space:nowrap;pointer-events:none}
-.piece{position:absolute;z-index:10;border:0;padding:0;margin:0;background:transparent;touch-action:manipulation;cursor:pointer}
+.slot{position:absolute;z-index:3;border:3px dashed transparent;border-radius:14%;pointer-events:none}
+.piece{position:absolute;z-index:10;border:0;padding:0;margin:0;background:transparent;touch-action:none;cursor:grab}
 .piece img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.piece:focus-visible{outline:4px solid #ffb000}
+.piece.dragging{z-index:40;cursor:grabbing;filter:drop-shadow(0 7px 9px #0005)}
 #restart{position:absolute;z-index:70;left:8%;top:89%;width:84%;height:9%;border:0;background:transparent}
 </style>
 </head>
 <body>
 <main id="game">
 <img id="bg" alt="لوحة اللعبة">
-<div id="hint">اضغطي على البطاقة لتنتقل إلى مكانها</div>
+<div id="hint">اسحبي كل بطاقة إلى مكانها الصحيح</div>
 <div id="toast" role="status"></div>
 </main>
 <script>
 const stages=[
- {bg:'stage1.png',pieces:['stage1_piece0.png','stage1_piece1.png','stage1_piece2.png']},
- {bg:'stage2.png',pieces:['stage2_piece0.png','stage2_piece1.png','stage2_piece2.png']},
- {bg:'stage3.png',pieces:['stage3_piece0.png','stage3_piece1.png','stage3_piece2.png']}
+ {bg:'stage1.png',pieces:['stage1_piece0.png','stage1_piece1.png','stage1_piece2.png'],map:[0,2,1]},
+ {bg:'stage2.png',pieces:['stage2_piece0.png','stage2_piece1.png','stage2_piece2.png'],map:[0,1,2]},
+ {bg:'stage3.png',pieces:['stage3_piece0.png','stage3_piece1.png','stage3_piece2.png'],map:[0,1,2]}
 ];
 const game=document.getElementById('game'),bg=document.getElementById('bg'),hint=document.getElementById('hint'),toast=document.getElementById('toast');
-let level=0,used=new Set(),timer=null,changing=false;
-const xp=n=>n/864*100,yp=n=>n/1536*100;
-function placeBox(el,x,y,w,h){el.style.left=xp(x)+'%';el.style.top=yp(y)+'%';el.style.width=xp(w)+'%';el.style.height=yp(h)+'%'}
-function say(t){toast.textContent=t;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',900)}
-function render(){
- game.querySelectorAll('.piece,#restart').forEach(e=>e.remove());used=new Set();changing=false;
- if(level>=3){bg.src='win.png';hint.textContent='أحسنتِ! أتممتِ اللعبة';const b=document.createElement('button');b.id='restart';b.setAttribute('aria-label','إعادة اللعب');b.addEventListener('click',()=>{level=0;render()});game.appendChild(b);return}
- bg.src=stages[level].bg;hint.textContent='اضغطي على كل بطاقة مرة واحدة لتنتقل إلى مكانها';
- const sx=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
- const w=level===2?260:250;
+let level=0,placed=new Set(),drag=null,timer=null,transition=false;
+const X=n=>n/864*100,Y=n=>n/1536*100;
+function make(cls,x,y,w,h){const e=document.createElement('div');e.className=cls;e.style.left=X(x)+'%';e.style.top=Y(y)+'%';e.style.width=X(w)+'%';e.style.height=Y(h)+'%';game.appendChild(e);return e}
+function say(t){toast.textContent=t;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',950)}
+function draw(){
+ game.querySelectorAll('.slot,.piece,#restart').forEach(e=>e.remove());placed=new Set();drag=null;transition=false;
+ if(level>=3){bg.src='win.png';hint.textContent='أحسنتِ! أتممتِ جميع المراحل';const b=document.createElement('button');b.id='restart';b.addEventListener('click',()=>{level=0;draw()});game.appendChild(b);return}
+ bg.src=stages[level].bg;hint.textContent='اسحبي البطاقة إلى مكانها الصحيح';
+ // Arabic order: first target is the rightmost box, then middle, then left.
+ const targets=[580,330,78],sources=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
+ const ty=level===1?580:585,tw=level===2?255:250,pw=level===2?260:250;
+ targets.forEach((x,i)=>{const s=make('slot',x,ty,tw,245);s.dataset.target=i});
  stages[level].pieces.forEach((file,i)=>{
-  const b=document.createElement('button');b.type='button';b.className='piece';b.dataset.index=i;b.setAttribute('aria-label','انقلي البطاقة '+(i+1));
-  placeBox(b,sx[i],900,w,255);
-  const im=document.createElement('img');im.src=file;im.alt='';im.draggable=false;b.appendChild(im);
-  b.addEventListener('click',()=>moveCard(i));game.appendChild(b);
+  const p=make('div',sources[i],900,pw,255);p.className='piece';p.dataset.piece=i;
+  const im=document.createElement('img');im.src=file;im.alt='بطاقة';im.draggable=false;p.appendChild(im);
+  p.addEventListener('pointerdown',startDrag);
  });
 }
-function moveCard(i){
- if(changing||used.has(i))return;
- const el=game.querySelector('.piece[data-index="'+i+'"]');
- if(!el)return;
- const targetIndex=used.size;
- const tx=level===2?[58,318,578]:[78,330,580],ty=level===1?580:585,tw=level===2?255:250;
- placeBox(el,tx[targetIndex],ty,tw,245);
- el.disabled=true;el.style.pointerEvents='none';el.style.zIndex='20';
- used.add(i);say('أحسنتِ ⭐');
- if(used.size===3){
-  changing=true;hint.textContent='رائع! انتقلي إلى المرحلة التالية';
-  setTimeout(()=>{level++;render()},1100);
- }
+function startDrag(e){
+ if(transition||placed.has(+e.currentTarget.dataset.piece)||drag)return;
+ e.preventDefault();const el=e.currentTarget,rect=game.getBoundingClientRect();
+ drag={el,p:+el.dataset.piece,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:el.offsetLeft,top:el.offsetTop,rect,moved:false};
+ el.classList.add('dragging');
+ window.addEventListener('pointermove',moveDrag,{passive:false});
+ window.addEventListener('pointerup',endDrag,{once:true});
+ window.addEventListener('pointercancel',cancelDrag,{once:true});
 }
-render();
+function moveDrag(e){
+ if(!drag||e.pointerId!==drag.pointer)return;
+ e.preventDefault();const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+ if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+ drag.el.style.left=((drag.left+dx)/drag.rect.width*100)+'%';
+ drag.el.style.top=((drag.top+dy)/drag.rect.height*100)+'%';
+}
+function endDrag(e){
+ if(!drag||e.pointerId!==drag.pointer)return;
+ window.removeEventListener('pointermove',moveDrag);window.removeEventListener('pointercancel',cancelDrag);
+ const d=drag;drag=null;d.el.classList.remove('dragging');
+ const slots=[...game.querySelectorAll('.slot')];
+ const target=slots.findIndex(s=>{const r=s.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+ if(target>=0&&stages[level].map[d.p]===target){snap(d.el,slots[target]);placed.add(d.p);say('أحسنتِ! ⭐');if(placed.size===3){transition=true;hint.textContent='رائع! اكتملت المرحلة';setTimeout(()=>{level++;draw()},1000)}}
+ else{d.el.style.left=(d.left/d.rect.width*100)+'%';d.el.style.top=(d.top/d.rect.height*100)+'%';say(target<0?'ضعي البطاقة داخل المربع':'حاولي مرة أخرى ⭐')}
+}
+function cancelDrag(){if(!drag)return;const d=drag;drag=null;window.removeEventListener('pointermove',moveDrag);d.el.classList.remove('dragging');d.el.style.left=(d.left/d.rect.width*100)+'%';d.el.style.top=(d.top/d.rect.height*100)+'%'}
+function snap(el,slot){const g=game.getBoundingClientRect(),r=slot.getBoundingClientRect();el.style.left=((r.left-g.left)/g.width*100)+'%';el.style.top=((r.top-g.top)/g.height*100)+'%';el.style.width=(r.width/g.width*100)+'%';el.style.height=(r.height/g.height*100)+'%';el.style.pointerEvents='none';el.style.zIndex=20}
+draw();
 </script>
 </main>
 </body></html>
