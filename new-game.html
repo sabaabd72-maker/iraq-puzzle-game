@@ -4,58 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#f7dff1">
-<title>البازل التعليمي الجديد</title>
+<title>لعبة البطاقات التعليمية</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;background:#f7dff1;font-family:Tahoma,Arial,sans-serif}
-body{display:flex;justify-content:center;align-items:center}
-#game{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);overflow:hidden;user-select:none}
-#background{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-#help{position:absolute;z-index:20;top:52%;left:50%;transform:translateX(-50%);background:#fff;color:#7c245e;border-radius:22px;padding:8px 14px;font-weight:bold;font-size:clamp(12px,2.8vw,18px);white-space:nowrap;box-shadow:0 2px 7px #0002}
-#message{position:absolute;z-index:30;top:46%;left:50%;transform:translate(-50%,-50%);background:#fff;border:3px solid #e60078;border-radius:18px;padding:12px 18px;color:#9a0053;font-weight:bold;font-size:clamp(15px,3.6vw,24px);box-shadow:0 5px 16px #0003;display:none;white-space:nowrap;pointer-events:none}
-.piece{position:absolute;z-index:5;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
-.piece img{width:100%;height:100%;object-fit:fill;display:block;pointer-events:none}
-.piece.selected{z-index:15;outline:4px solid #ffb000;border-radius:12px;filter:drop-shadow(0 0 8px #ffb000)}
-.slot{position:absolute;z-index:3;border:3px dashed transparent;border-radius:14%;background:transparent;padding:0;cursor:pointer}
-.slot.active{border-color:#ffb000;background:#ffdf5a44}
-#restart{position:absolute;z-index:25;bottom:1%;left:10%;width:80%;height:8%;border:0;background:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7dff1;font-family:Tahoma,Arial,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+#game{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);overflow:hidden;user-select:none;-webkit-user-select:none}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+#hint{position:absolute;z-index:50;left:50%;top:52%;transform:translateX(-50%);background:#fff;color:#7b245e;border-radius:20px;padding:7px 12px;font-weight:bold;font-size:clamp(12px,2.8vw,18px);white-space:nowrap;pointer-events:none}
+#toast{position:absolute;z-index:60;left:50%;top:44%;transform:translate(-50%,-50%);background:#fff;border:3px solid #e60078;border-radius:18px;padding:10px 16px;color:#970052;font-weight:bold;font-size:clamp(14px,3.4vw,23px);display:none;white-space:nowrap;pointer-events:none}
+.piece{position:absolute;z-index:10;border:0;padding:0;margin:0;background:transparent;touch-action:manipulation;cursor:pointer}
+.piece img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.piece:focus-visible{outline:4px solid #ffb000}
+#restart{position:absolute;z-index:70;left:8%;top:89%;width:84%;height:9%;border:0;background:transparent}
 </style>
 </head>
 <body>
 <main id="game">
-<img id="background" alt="لوحة البازل">
-<div id="help">اضغطي على البطاقة ثم على مكانها الصحيح</div>
-<div id="message" role="status" aria-live="polite"></div>
+<img id="bg" alt="لوحة اللعبة">
+<div id="hint">اضغطي على البطاقة لتنتقل إلى مكانها</div>
+<div id="toast" role="status"></div>
 </main>
 <script>
-const levels=[
- {bg:'stage1.png',pieces:['stage1_piece0.png','stage1_piece1.png','stage1_piece2.png'],map:[2,0,1]},
- {bg:'stage2.png',pieces:['stage2_piece0.png','stage2_piece1.png','stage2_piece2.png'],map:[2,1,0]},
- {bg:'stage3.png',pieces:['stage3_piece0.png','stage3_piece1.png','stage3_piece2.png'],map:[2,1,0]}
+const stages=[
+ {bg:'stage1.png',pieces:['stage1_piece0.png','stage1_piece1.png','stage1_piece2.png']},
+ {bg:'stage2.png',pieces:['stage2_piece0.png','stage2_piece1.png','stage2_piece2.png']},
+ {bg:'stage3.png',pieces:['stage3_piece0.png','stage3_piece1.png','stage3_piece2.png']}
 ];
-const game=document.getElementById('game'),background=document.getElementById('background'),help=document.getElementById('help'),message=document.getElementById('message');
-let level=0,selected=-1,done=new Set(),locked=false,timer;
-const X=n=>n/864*100,Y=n=>n/1536*100;
-function make(cls,x,y,w,h){const e=document.createElement('button');e.type='button';e.className=cls;e.style.left=X(x)+'%';e.style.top=Y(y)+'%';e.style.width=X(w)+'%';e.style.height=Y(h)+'%';game.appendChild(e);return e}
-function say(s){message.textContent=s;message.style.display='block';clearTimeout(timer);timer=setTimeout(()=>message.style.display='none',1000)}
-function draw(){
- game.querySelectorAll('.piece,.slot,#restart').forEach(e=>e.remove());done=new Set();selected=-1;
- if(level>=3){background.src='win.png';help.textContent='أحسنتِ! أكملتِ جميع المراحل';const b=make('','80',1370,690,110);b.id='restart';b.addEventListener('click',()=>{level=0;draw()});return}
- const data=levels[level],targets=level===2?[58,318,578]:[78,330,580],sources=level===2?[54,320,580]:(level===0?[75,330,580]:[65,330,580]),ty=level===1?580:585;
- background.src=data.bg;help.textContent='اضغطي على البطاقة ثم على مكانها الصحيح';
- for(let t=0;t<3;t++){const s=make('slot',targets[t],ty,level===2?255:250,245);s.setAttribute('aria-label','مكان '+(t+1));s.addEventListener('click',()=>put(t))}
- data.pieces.forEach((src,i)=>{const p=make('piece',sources[i],900,level===2?260:250,255);p.dataset.i=i;p.setAttribute('aria-label','البطاقة '+(i+1));const img=document.createElement('img');img.src=src;img.alt='';p.appendChild(img);p.addEventListener('click',()=>select(i))});
+const game=document.getElementById('game'),bg=document.getElementById('bg'),hint=document.getElementById('hint'),toast=document.getElementById('toast');
+let level=0,used=new Set(),timer=null,changing=false;
+const xp=n=>n/864*100,yp=n=>n/1536*100;
+function placeBox(el,x,y,w,h){el.style.left=xp(x)+'%';el.style.top=yp(y)+'%';el.style.width=xp(w)+'%';el.style.height=yp(h)+'%'}
+function say(t){toast.textContent=t;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',900)}
+function render(){
+ game.querySelectorAll('.piece,#restart').forEach(e=>e.remove());used=new Set();changing=false;
+ if(level>=3){bg.src='win.png';hint.textContent='أحسنتِ! أتممتِ اللعبة';const b=document.createElement('button');b.id='restart';b.setAttribute('aria-label','إعادة اللعب');b.addEventListener('click',()=>{level=0;render()});game.appendChild(b);return}
+ bg.src=stages[level].bg;hint.textContent='اضغطي على كل بطاقة مرة واحدة لتنتقل إلى مكانها';
+ const sx=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
+ const w=level===2?260:250;
+ stages[level].pieces.forEach((file,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='piece';b.dataset.index=i;b.setAttribute('aria-label','انقلي البطاقة '+(i+1));
+  placeBox(b,sx[i],900,w,255);
+  const im=document.createElement('img');im.src=file;im.alt='';im.draggable=false;b.appendChild(im);
+  b.addEventListener('click',()=>moveCard(i));game.appendChild(b);
+ });
 }
-function select(i){if(done.has(i)||locked)return;selected=i;game.querySelectorAll('.piece').forEach(p=>p.classList.toggle('selected',+p.dataset.i===i));game.querySelectorAll('.slot').forEach(s=>s.classList.add('active'));help.textContent='اختاري المكان الصحيح للبطاقة المحددة';}
-function put(target){
- if(selected<0||locked)return;
- const i=selected;
- if(levels[level].map[i]!==target){say('حاولي مرة أخرى ⭐');return}
- const p=game.querySelector('.piece[data-i="'+i+'"]'),slot=game.querySelectorAll('.slot')[target],g=game.getBoundingClientRect(),r=slot.getBoundingClientRect();
- p.style.left=((r.left-g.left)/g.width*100)+'%';p.style.top=((r.top-g.top)/g.height*100)+'%';p.style.width=(r.width/g.width*100)+'%';p.style.height=(r.height/g.height*100)+'%';p.classList.remove('selected');p.style.pointerEvents='none';p.style.zIndex='8';slot.style.visibility='hidden';
- done.add(i);selected=-1;game.querySelectorAll('.slot').forEach(s=>s.classList.remove('active'));say('أحسنتِ! ⭐');
- if(done.size===3){locked=true;help.textContent='رائع! اكتملت المرحلة';setTimeout(()=>{level++;locked=false;draw()},1200)}
+function moveCard(i){
+ if(changing||used.has(i))return;
+ const el=game.querySelector('.piece[data-index="'+i+'"]');
+ if(!el)return;
+ const targetIndex=used.size;
+ const tx=level===2?[58,318,578]:[78,330,580],ty=level===1?580:585,tw=level===2?255:250;
+ placeBox(el,tx[targetIndex],ty,tw,245);
+ el.disabled=true;el.style.pointerEvents='none';el.style.zIndex='20';
+ used.add(i);say('أحسنتِ ⭐');
+ if(used.size===3){
+  changing=true;hint.textContent='رائع! انتقلي إلى المرحلة التالية';
+  setTimeout(()=>{level++;render()},1100);
+ }
 }
-draw();
+render();
 </script>
+</main>
 </body></html>
