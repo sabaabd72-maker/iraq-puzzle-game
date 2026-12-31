@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<circle cx="120" cy="120" r="111" fill="#fff" stroke="#ed168b" stroke-width="9"/>
+<g transform="translate(0 1)">
+<path d="M120 85 C94 42 56 53 39 70 L39 155 C65 138 94 143 120 166 C146 143 175 138 201 155 L201 70 C184 53 146 42 120 85Z" fill="#fff" stroke="#ed168b" stroke-width="7" stroke-linejoin="round"/>
+<path d="M120 85V164" stroke="#f7a7cf" stroke-width="4"/>
+<path d="M44 79 Q79 62 112 91 L112 145 Q78 122 44 143Z" fill="#fff" stroke="#f6c7df" stroke-width="3"/>
+<path d="M128 91 Q161 62 196 79 L196 143 Q162 122 128 145Z" fill="#fff" stroke="#f6c7df" stroke-width="3"/>
+<path d="M120 17 C94 17 78 37 78 58 C78 73 89 82 98 91 H142 C151 82 162 73 162 58 C162 37 146 17 120 17Z" fill="#ffc928" stroke="#e99b00" stroke-width="6"/>
+<path d="M104 94 H136 L132 108 H108Z" fill="#53c7ee" stroke="#164a83" stroke-width="5"/>
+<path d="M110 111 H130" stroke="#164a83" stroke-width="5" stroke-linecap="round"/>
+<path d="M120 34 V54 M100 45 L111 58 M140 45 L129 58" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<text x="120" y="128" font-size="30" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle" fill="#12284e">Bright idea</text>
+<path d="M64 177 Q120 194 176 177" fill="none" stroke="#ed168b" stroke-width="6" stroke-linecap="round"/>
+<path d="M134 188 L178 157 L191 171 L148 204Z" fill="#ffc928" stroke="#17335a" stroke-width="4"/>
+<path d="M134 188 L125 210 L148 204Z" fill="#f3d6a4" stroke="#17335a" stroke-width="3"/>
+<path d="M176 157 L188 149 L201 163 L191 171Z" fill="#ed168b" stroke="#17335a" stroke-width="3"/>
+</g></svg>
