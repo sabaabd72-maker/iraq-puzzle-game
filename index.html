@@ -3,102 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#ff3b9a">
-<title>لعبة البازل التعليمية</title>
+<meta name="theme-color" content="#f7dff1">
+<title>لعبة البطاقات التعليمية</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f6dff2;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7dff1;font-family:Tahoma,Arial,sans-serif}
 body{display:flex;align-items:center;justify-content:center}
-#stage{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);aspect-ratio:9/16;overflow:hidden;user-select:none;-webkit-user-select:none}
+#game{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);overflow:hidden;user-select:none;-webkit-user-select:none}
 #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
-.slot{position:absolute;z-index:2;border-radius:13%;background:transparent;outline:0}
-.piece{position:absolute;z-index:4;touch-action:none;cursor:grab;user-select:none;-webkit-user-drag:none}
-.piece img{width:100%;height:100%;display:block;pointer-events:none}
-.piece.dragging{z-index:20;cursor:grabbing;filter:drop-shadow(0 8px 10px #5b275588)}
-.cover{position:absolute;z-index:3;border-radius:13%;background:linear-gradient(145deg,#fff 0%,#fff8ff 100%);border:clamp(3px,.65vw,7px) solid #e90078;box-shadow:inset 0 0 0 3px #ffd52b,0 3px 5px #8c4d6b55;pointer-events:none}
-#toast{position:absolute;z-index:30;top:43%;left:50%;transform:translate(-50%,-50%);background:#fff;border:3px solid #ed1684;border-radius:18px;padding:10px 18px;color:#a0005a;font-weight:bold;font-size:clamp(14px,3.3vw,24px);box-shadow:0 4px 12px #0003;display:none;white-space:nowrap}
-#next{position:absolute;z-index:8;left:12%;top:89.4%;width:76%;height:8%;border:0;background:transparent;cursor:pointer}
-#restart{position:absolute;z-index:8;left:8%;top:89%;width:84%;height:9%;border:0;background:transparent;cursor:pointer}
-#hint{position:absolute;z-index:5;top:53%;left:50%;transform:translateX(-50%);font-size:clamp(11px,2.4vw,17px);color:#7b2461;background:#fff9;border-radius:20px;padding:4px 12px;pointer-events:none}
-@media (min-aspect-ratio:9/16){#stage{height:100vh;width:56.25vh}}
+#hint{position:absolute;z-index:50;left:50%;top:52%;transform:translateX(-50%);background:#fff;color:#7b245e;border-radius:20px;padding:7px 12px;font-weight:bold;font-size:clamp(12px,2.8vw,18px);white-space:nowrap;pointer-events:none}
+#toast{position:absolute;z-index:60;left:50%;top:44%;transform:translate(-50%,-50%);background:#fff;border:3px solid #e60078;border-radius:18px;padding:10px 16px;color:#970052;font-weight:bold;font-size:clamp(14px,3.4vw,23px);display:none;white-space:nowrap;pointer-events:none}
+.piece{position:absolute;z-index:10;border:0;padding:0;margin:0;background:transparent;touch-action:manipulation;cursor:pointer}
+.piece img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.piece:focus-visible{outline:4px solid #ffb000}
+#restart{position:absolute;z-index:70;left:8%;top:89%;width:84%;height:9%;border:0;background:transparent}
 </style>
 </head>
 <body>
-<div id="stage">
-<img id="bg" alt="">
-<div id="hint">اسحب كل بطاقة إلى مكانها الصحيح</div>
-<div id="toast"></div>
-</div>
+<main id="game">
+<img id="bg" alt="لوحة اللعبة">
+<div id="hint">اضغطي على البطاقة لتنتقل إلى مكانها</div>
+<div id="toast" role="status"></div>
+</main>
 <script>
 const stages=[
- {bg:"stage1.png",pieces:["stage1_piece0.png","stage1_piece1.png","stage1_piece2.png"],map:[2,0,1]},
- {bg:"stage2.png",pieces:["stage2_piece0.png","stage2_piece1.png","stage2_piece2.png"],map:[2,1,0]},
- {bg:"stage3.png",pieces:["stage3_piece0.png","stage3_piece1.png","stage3_piece2.png"],map:[2,1,0]}
+ {bg:'stage1.png',pieces:['stage1_piece0.png','stage1_piece1.png','stage1_piece2.png']},
+ {bg:'stage2.png',pieces:['stage2_piece0.png','stage2_piece1.png','stage2_piece2.png']},
+ {bg:'stage3.png',pieces:['stage3_piece0.png','stage3_piece1.png','stage3_piece2.png']}
 ];
-const stage=document.getElementById('stage'), bg=document.getElementById('bg'), hint=document.getElementById('hint'), toast=document.getElementById('toast');
-let level=0,placed=new Set(),selected=null,drag=null;
-const pct=(n)=>n/1536*100;
-const xPct=(n)=>n/864*100;
-function makeBox(cls,x,y,w,h){const el=document.createElement('div');el.className=cls;el.style.left=xPct(x)+'%';el.style.top=pct(y)+'%';el.style.width=xPct(w)+'%';el.style.height=pct(h)+'%';stage.appendChild(el);return el}
-function showToast(s){toast.textContent=s;toast.style.display='block';clearTimeout(showToast.t);showToast.t=setTimeout(()=>toast.style.display='none',1100)}
-function loadLevel(){
- stage.querySelectorAll('.slot,.piece,.cover').forEach(e=>e.remove());placed.clear();selected=null;
- if(level>=3){bg.src='win.png';hint.style.display='none';makeWinButton();return}
- hint.style.display='block';bg.src=stages[level].bg;
- const targetXs=level===2?[58,318,578]:[78,330,580];
- const sourceXs=level===2?[54,320,580]:level===0?[75,330,580]:[65,330,580];
- const targetY=level===2?585:level===0?585:580;
- const sourceY=level===2?900:900;
- // Targets are numbered from left to right; each piece's map gives its correct target.
- for(let i=0;i<3;i++){
-   const slot=makeBox('slot',targetXs[i],targetY,level===2?255:250,245);
-   slot.dataset.index=i;
-   slot.addEventListener('pointerup',()=>{if(selected!==null)tryPlace(selected,i)});
- }
+const game=document.getElementById('game'),bg=document.getElementById('bg'),hint=document.getElementById('hint'),toast=document.getElementById('toast');
+let level=0,used=new Set(),timer=null,changing=false;
+const xp=n=>n/864*100,yp=n=>n/1536*100;
+function placeBox(el,x,y,w,h){el.style.left=xp(x)+'%';el.style.top=yp(y)+'%';el.style.width=xp(w)+'%';el.style.height=yp(h)+'%'}
+function say(t){toast.textContent=t;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',900)}
+function render(){
+ game.querySelectorAll('.piece,#restart').forEach(e=>e.remove());used=new Set();changing=false;
+ if(level>=3){bg.src='win.png';hint.textContent='أحسنتِ! أتممتِ اللعبة';const b=document.createElement('button');b.id='restart';b.setAttribute('aria-label','إعادة اللعب');b.addEventListener('click',()=>{level=0;render()});game.appendChild(b);return}
+ bg.src=stages[level].bg;hint.textContent='اضغطي على كل بطاقة مرة واحدة لتنتقل إلى مكانها';
+ const sx=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
+ const w=level===2?260:250;
  stages[level].pieces.forEach((file,i)=>{
-   const el=document.createElement('div');el.className='piece';el.dataset.piece=i;
-   el.style.left=xPct(sourceXs[i])+'%';el.style.top=pct(sourceY)+'%';el.style.width=xPct(level===2?260:250)+'%';el.style.height=pct(255)+'%';
-   const img=document.createElement('img');img.src=file;img.draggable=false;el.appendChild(img);
-   el.addEventListener('pointerdown',startDrag);el.addEventListener('click',()=>{if(!drag)selected=i});
-   stage.appendChild(el);
+  const b=document.createElement('button');b.type='button';b.className='piece';b.dataset.index=i;b.setAttribute('aria-label','انقلي البطاقة '+(i+1));
+  placeBox(b,sx[i],900,w,255);
+  const im=document.createElement('img');im.src=file;im.alt='';im.draggable=false;b.appendChild(im);
+  b.addEventListener('click',()=>moveCard(i));game.appendChild(b);
  });
 }
-function startDrag(e){
- if(placed.has(+e.currentTarget.dataset.piece))return;
- e.preventDefault();const el=e.currentTarget,rect=stage.getBoundingClientRect();
- const p=+el.dataset.piece;selected=p;
- const cover=makeBox('cover',parseFloat(el.style.left)/100*864,parseFloat(el.style.top)/100*1536,parseFloat(el.style.width)/100*864,parseFloat(el.style.height)/100*1536);
- const startX=e.clientX,startY=e.clientY,origL=el.offsetLeft,origT=el.offsetTop;
- drag={el,p,cover,startX,startY,origL,origT,rect};
- el.classList.add('dragging');el.setPointerCapture(e.pointerId);
- function move(ev){const dx=ev.clientX-startX,dy=ev.clientY-startY;el.style.left=(origL+dx/rect.width*100)+'%';el.style.top=(origT+dy/rect.height*100)+'%'}
- function up(ev){
-   el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);
-   const x=ev.clientX-rect.left,y=ev.clientY-rect.top;
-   const targets=[...stage.querySelectorAll('.slot')];
-   let ti=targets.findIndex(t=>{const r=t.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom});
-   el.classList.remove('dragging');
-   if(ti>=0)tryPlace(p,ti,el,cover);else{el.style.left=(origL/rect.width*100)+'%';el.style.top=(origT/rect.height*100)+'%';cover.remove()}
-   drag=null;selected=null;
+function moveCard(i){
+ if(changing||used.has(i))return;
+ const el=game.querySelector('.piece[data-index="'+i+'"]');
+ if(!el)return;
+ const targetIndex=used.size;
+ const tx=level===2?[58,318,578]:[78,330,580],ty=level===1?580:585,tw=level===2?255:250;
+ placeBox(el,tx[targetIndex],ty,tw,245);
+ el.disabled=true;el.style.pointerEvents='none';el.style.zIndex='20';
+ used.add(i);say('أحسنتِ ⭐');
+ if(used.size===3){
+  changing=true;hint.textContent='رائع! انتقلي إلى المرحلة التالية';
+  setTimeout(()=>{level++;render()},1100);
  }
- el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
 }
-function tryPlace(p,t,el=null,cover=null){
- if(placed.has(p))return;
- const correct=stages[level].map[p];
- if(t!==correct){showToast('حاول مرة أخرى ⭐');if(el){const xs=level===2?[54,320,580]:level===0?[75,330,580]:[65,330,580];el.style.left=xPct(xs[p])+'%';el.style.top=pct(900)+'%';cover?.remove()}return}
- if(!el)el=stage.querySelector(`.piece[data-piece="${p}"]`);
- if(!cover){const r=el.getBoundingClientRect(),sr=stage.getBoundingClientRect();cover=makeBox('cover',(r.left-sr.left)/sr.width*864,(r.top-sr.top)/sr.height*1536,r.width/sr.width*864,r.height/sr.height*1536)}
- const targets=[...stage.querySelectorAll('.slot')],target=targets[t],sr=stage.getBoundingClientRect(),tr=target.getBoundingClientRect();
- el.style.left=((tr.left-sr.left)/sr.width*100)+'%';el.style.top=((tr.top-sr.top)/sr.height*100)+'%';
- el.style.width=(tr.width/sr.width*100)+'%';el.style.height=(tr.height/sr.height*100)+'%';
- el.style.zIndex=10;el.style.pointerEvents='none';placed.add(p);
- showToast('أحسنت! ⭐');
- if(placed.size===3){setTimeout(()=>{level++;loadLevel()},850)}
-}
-function makeWinButton(){
- const b=document.createElement('button');b.id='restart';b.setAttribute('aria-label','إعادة اللعب');b.onclick=()=>{level=0;loadLevel()};stage.appendChild(b);
-}
-loadLevel();
+render();
 </script>
+</main>
 </body></html>
