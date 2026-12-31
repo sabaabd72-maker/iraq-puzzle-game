@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#ff3b9a">
+<title>البازل التعليمي – لعبة المقاطع</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f6dff2;font-family:Tahoma,Arial,sans-serif;touch-action: none}
+body{display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);aspect-ratio:9/16;overflow:hidden;user-select:none;-webkit-user-select:none}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.slot{position:absolute;z-index:2;border-radius:13%;background:transparent}
+.piece{position:absolute;z-index:4;touch-action:none;cursor:grab;user-select:none;-webkit-user-drag:none}
+.piece img{width:100%;height:100%;display:block;pointer-events:none}
+.piece.selected{filter:drop-shadow(0 0 9px #ff168b) drop-shadow(0 4px 5px #633)}
+.piece.dragging{z-index:20;cursor:grabbing;filter:drop-shadow(0 8px 10px #5b275588)}
+#toast{position:absolute;z-index:30;top:43%;left:50%;transform:translate(-50%,-50%);background:#fff;border:3px solid #ed1684;border-radius:18px;padding:10px 18px;color:#a0005a;font-weight:bold;font-size:clamp(14px,3.3vw,24px);box-shadow:0 4px 12px #0003;display:none;white-space:nowrap;pointer-events:none}
+#hint{position:absolute;z-index:5;top:53%;left:50%;transform:translateX(-50%);font-size:clamp(11px,2.4vw,17px);color:#7b2461;background:#fffF;border-radius:20px;padding:7px 13px;pointer-events:none;text-align:center;min-width:75%}
+#restart{position:absolute;z-index:10;left:8%;top:89%;width:84%;height:9%;border:0;background:transparent;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+<img id="bg" alt="لوحة البازل">
+<div id="hint">اضغط البطاقة ثم اضغط مكانها الصحيح<br>أو اسحبها بإصبعك</div>
+<div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script>
+const stages=[
+ {bg:"stage1.png",pieces:["stage1_piece0.png","stage1_piece1.png","stage1_piece2.png"],map:[2,0,1]},
+ {bg:"stage2.png",pieces:["stage2_piece0.png","stage2_piece1.png","stage2_piece2.png"],map:[2,1,0]},
+ {bg:"stage3.png",pieces:["stage3_piece0.png","stage3_piece1.png","stage3_piece2.png"],map:[2,1,0]}
+];
+const stage=document.getElementById("stage"),bg=document.getElementById("bg"),hint=document.getElementById("hint"),toast=document.getElementById("toast");
+let level=0,placed=new Set(),selected=null,drag=null,timer=null;
+const xp=n=>n/864*100,yp=n=>n/1536*100;
+function box(cls,x,y,w,h){const e=document.createElement("div");e.className=cls;e.style.left=xp(x)+"%";e.style.top=yp(y)+"%";e.style.width=xp(w)+"%";e.style.height=yp(h)+"%";stage.appendChild(e);return e}
+function say(s){toast.textContent=s;toast.style.display="block";clearTimeout(timer);timer=setTimeout(()=>toast.style.display="none",950)}
+function origins(){return level===0?[75,330,580]:level===1?[65,330,580]:[54,320,580]}
+function targetXs(){return level===2?[58,318,578]:[78,330,580]}
+function clearSelection(){stage.querySelectorAll(".piece").forEach(e=>e.classList.remove("selected"))}
+function load(){
+ stage.querySelectorAll(".slot,.piece,#restart").forEach(e=>e.remove());placed=new Set();selected=null;drag=null;
+ if(level===3){bg.src="win.png";hint.style.display="none";const b=document.createElement("button");b.id="restart";b.setAttribute("aria-label","العب من جديد");b.onclick=()=>{level=0;load()};stage.appendChild(b);return}
+ bg.src=stages[level].bg;hint.style.display="block";
+ const xs=targetXs(),w=level===2?255:250,y=level===1?580:585;
+ for(let i=0;i<3;i++){const s=box("slot",xs[i],y,w,245);s.dataset.index=i;s.addEventListener("pointerup",e=>{if(selected!==null&&!drag){e.preventDefault();put(selected,i)}})}
+ stages[level].pieces.forEach((file,i)=>{
+  const e=document.createElement("div");e.className="piece";e.dataset.piece=i;
+  e.style.left=xp(origins()[i])+"%";e.style.top=yp(900)+"%";e.style.width=xp(level===2?260:250)+"%";e.style.height=yp(255)+"%";
+  const im=document.createElement("img");im.src=file;im.alt="قطعة بازل";im.draggable=false;e.appendChild(im);
+  e.addEventListener("pointerdown",down);e.addEventListener("click",()=>{if(!drag&&!placed.has(i)){selected=i;clearSelection();e.classList.add("selected");hint.textContent="الآن اضغط مكان القطعة الصحيح";}});
+  stage.appendChild(e);
+ });
+}
+function down(e){
+ const p=+e.currentTarget.dataset.piece;if(placed.has(p))return;
+ e.preventDefault();const el=e.currentTarget,r=stage.getBoundingClientRect();
+ drag={p,el,startX:e.clientX,startY:e.clientY,origL:el.offsetLeft,origT:el.offsetTop,rect:r,moved:false};
+ el.setPointerCapture(e.pointerId);el.classList.add("dragging");selected=p;
+ const move=ev=>{if(!drag||drag.el!==el)return;const dx=ev.clientX-drag.startX,dy=ev.clientY-drag.startY;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;el.style.left=((drag.origL+dx)/r.width*100)+"%";el.style.top=((drag.origT+dy)/r.height*100)+"%";};
+ const up=ev=>{
+  if(!drag||drag.el!==el)return;el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);
+  const moved=drag.moved;el.classList.remove("dragging");
+  if(moved){const slots=[...stage.querySelectorAll(".slot")];const ti=slots.findIndex(s=>{const b=s.getBoundingClientRect();return ev.clientX>=b.left&&ev.clientX<=b.right&&ev.clientY>=b.top&&ev.clientY<=b.bottom});if(ti>=0)put(p,ti);else snapBack(el,p);}
+  else{el.style.left=xp(origins()[p])+"%";el.style.top=yp(900)+"%";selected=p;clearSelection();el.classList.add("selected");hint.textContent="الآن اضغط مكان القطعة الصحيح";}
+  drag=null;
+ };
+ el.addEventListener("pointermove",move);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+}
+function snapBack(el,p){el.style.left=xp(origins()[p])+"%";el.style.top=yp(900)+"%";say("جرّب وضع البطاقة في مكانها");}
+function put(p,t){
+ if(placed.has(p))return;
+ if(stages[level].map[p]!==t){say("حاول مرة أخرى ⭐");const el=stage.querySelector('.piece[data-piece="'+p+'"]');if(el)snapBack(el,p);selected=null;clearSelection();return}
+ const el=stage.querySelector('.piece[data-piece="'+p+'"]'),slot=stage.querySelectorAll(".slot")[t],sr=stage.getBoundingClientRect(),tr=slot.getBoundingClientRect();
+ el.style.left=((tr.left-sr.left)/sr.width*100)+"%";el.style.top=((tr.top-sr.top)/sr.height*100)+"%";el.style.width=(tr.width/sr.width*100)+"%";el.style.height=(tr.height/sr.height*100)+"%";
+ el.style.zIndex=8;el.style.pointerEvents="none";el.classList.remove("selected");placed.add(p);selected=null;clearSelection();say("أحسنت! ⭐");
+ if(placed.size===3){hint.textContent="رائع! اكتملت المرحلة";setTimeout(()=>{level++;load()},900)}
+}
+load();
+</script>
+</body></html>
