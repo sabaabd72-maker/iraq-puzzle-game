@@ -46,7 +46,7 @@ function load(){
  if(level===3){bg.src="win.png";hint.style.display="none";const b=document.createElement("button");b.id="restart";b.setAttribute("aria-label","العب من جديد");b.onclick=()=>{level=0;load()};stage.appendChild(b);return}
  bg.src=stages[level].bg;hint.style.display="block";
  const xs=targetXs(),w=level===2?255:250,y=level===1?580:585;
- for(let i=0;i<3;i++){const s=box("slot",xs[i],y,w,245);s.dataset.index=i;s.addEventListener("pointerup",e=>{if(selected!==null&&!drag){e.preventDefault();put(selected,i)}})}
+ for(let i=0;i<3;i++){const s=box("slot",xs[i],y,w,245);s.dataset.index=i;s.addEventListener("click",e=>{if(selected!==null&&!drag){e.preventDefault();put(selected,i)}})}
  stages[level].pieces.forEach((file,i)=>{
   const e=document.createElement("div");e.className="piece";e.dataset.piece=i;
   e.style.left=xp(origins()[i])+"%";e.style.top=yp(900)+"%";e.style.width=xp(level===2?260:250)+"%";e.style.height=yp(255)+"%";
