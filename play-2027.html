@@ -42,9 +42,9 @@ function draw(){
  if(level>=3){bg.src='win.png';hint.textContent='أحسنتِ! أتممتِ جميع المراحل';const b=document.createElement('button');b.id='restart';b.addEventListener('click',()=>{level=0;draw()});game.appendChild(b);return}
  bg.src=stages[level].bg;hint.textContent='اسحبي البطاقة إلى مكانها الصحيح';
  // Arabic order: first target is the rightmost box, then middle, then left.
- const targets=[580,330,78],sources=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
- const ty=level===1?580:585,tw=level===2?255:250,pw=level===2?260:250;
- targets.forEach((x,i)=>{const s=make('slot',x,ty,tw,245);s.dataset.target=i});
+ const targets=level===1?[596,350,101]:[580,330,78],sources=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
+ const ty=level===1?675:585,tw=level===1?230:(level===2?255:250),th=level===1?220:245,pw=level===2?260:250;
+ targets.forEach((x,i)=>{const s=make('slot',x,ty,tw,th);s.dataset.target=i});
  stages[level].pieces.forEach((file,i)=>{
   const p=make('div',sources[i],900,pw,255);p.className='piece';p.dataset.piece=i;
   const im=document.createElement('img');im.src=file;im.alt='بطاقة';im.draggable=false;p.appendChild(im);
