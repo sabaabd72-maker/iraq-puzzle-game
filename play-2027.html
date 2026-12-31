@@ -43,10 +43,13 @@ function draw(){
  bg.src=stages[level].bg;hint.textContent='اسحبي البطاقة إلى مكانها الصحيح';
  // Arabic order: first target is the rightmost box, then middle, then left.
  const targets=level===1?[596,350,101]:[580,330,78],sources=level===2?[54,320,580]:(level===1?[65,330,580]:[75,330,580]);
- const ty=level===1?675:585,tw=level===1?230:(level===2?255:250),th=level===1?220:245,pw=level===2?260:250;
+ const ty=level===1?675:(level===2?690:585),tw=level===1?230:(level===2?255:250),th=level===1?220:(level===2?230:245),pw=level===2?260:250;
+ const sourceY=level===0?900:(level===1?930:940);
+ const cleaner=make('source-cleaner',75,sourceY,760,255);
+ cleaner.style.background=level===0?'linear-gradient(180deg,#b6e4f4 0%,#8fd0ec 100%)':(level===1?'linear-gradient(180deg,#d8c4df 0%,#c4afd5 100%)':'linear-gradient(180deg,#d9c5df 0%,#c8b4d8 100%)');
  targets.forEach((x,i)=>{const s=make('slot',x,ty,tw,th);s.dataset.target=i});
  stages[level].pieces.forEach((file,i)=>{
-  const p=make('div',sources[i],900,pw,255);p.className='piece';p.dataset.piece=i;
+  const p=make('div',sources[i],sourceY,pw,255);p.className='piece';p.dataset.piece=i;
   const im=document.createElement('img');im.src=file;im.alt='بطاقة';im.draggable=false;p.appendChild(im);
   p.addEventListener('pointerdown',startDrag);
  });
